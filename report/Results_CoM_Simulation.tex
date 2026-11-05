@@ -1,0 +1,83 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{../com_calibration/output/}}
+\setlength{\parskip}{4pt}
+
+\title{Center-of-Mass Estimation on SPARKY: Simulation Results}
+\author{}
+\date{November 5, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Setup}
+
+Geometry, mass (3.3~kg), and tension limits (2 to 100~N) are taken from the SPARKY configuration and held fixed. The unknowns are the pose at each dwell and the center-of-mass (CoM) position $\mathbf{c}$ in the platform frame, initialized at zero. Each dwell contributes 8 loop-closure equations and 6 static-balance equations.
+
+All results are simulation. True CoM $\mathbf{c}^\ast = (30, -20, 40)$~mm; cable-length noise 0.5~mm; tension noise 0.5 to 5~N; 18 positions, each held level and tilted $\pm 15^\circ$ about $x$ and about $y$. Where a Vicon pose is used it is the true pose plus 0.5~mm and $0.1^\circ$ of noise.
+
+\section{Joint estimation of pose and center of mass}
+
+All dwell poses and $\mathbf{c}$ are estimated together from lengths and tensions by Gauss--Newton with Levenberg--Marquardt damping ($6N+3$ unknowns, $14N$ equations). For comparison, $\mathbf{c}$ is also estimated alone with the pose given by Vicon.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig3_stageA_vs_stageB.png}
+\caption{CoM error versus tension noise with the pose given and with pose and CoM estimated jointly. 40 dwells, 30 trials per level.}
+\end{figure}
+
+The joint estimate matches the given-pose estimate within a millimeter at every noise level and converges in 9 to 14 iterations. Lengths fix the poses to about 0.5~mm, so the tensions determine the CoM.
+
+\section{Static balance and the need for tilt}
+
+With gravity in the platform frame, $\mathbf{g}_p = \mathbf{R}^\top \mathbf{g}$, the moment balance is linear in the CoM:
+\begin{equation}
+\mathbf{M}_p = m\,[\mathbf{g}_p]_\times\,\mathbf{c} .
+\end{equation}
+$[\mathbf{g}_p]_\times$ has rank two with null space along $\mathbf{g}_p$. At a level pose the invisible component is $c_z$; tilting by $\vartheta$ exposes it with sensitivity proportional to $\sin\vartheta$.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig1_identifiability.png}
+\caption{Predicted CoM standard deviation versus tilt angle (left), tension noise (center), and number of dwells (right).}
+\end{figure}
+
+Vertical uncertainty: 80~mm at $2^\circ$, 32~mm at $5^\circ$, 10~mm at $15^\circ$. Horizontal: about 2.5~mm at any tilt. Calibration dwells must be tilted; the November 2025 dwells are all level and give the horizontal CoM only.
+
+\section{Loop closure: iterations and comparison with quasi-static}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig4_loopclosure_vs_quasistatic.png}
+\caption{Pose error versus cable-length noise for loop closure only, loop closure plus static balance with the true CoM, and with the CoM set to zero (90 dwells, 3 trials, tension noise 1~N). Right: convergence from a 1~cm / $2^\circ$ initial error.}
+\label{fig:lc}
+\end{figure}
+
+The per-dwell Levenberg--Marquardt solve converges in two iterations from a 1~cm and $2^\circ$ initial error. The pose error is the same with and without the static-balance rows at every length noise from 0.5 to 10~mm, and a wrong CoM in those rows does not disturb the pose. With torque-derived tensions the static rows contribute nothing to the pose; their contribution is the CoM. They would begin to improve the pose only with tension noise below about 0.1~N.
+
+\section{Tension noise and bias}
+
+Tension noise is propagated into the residual weighting, so the estimator reports its own uncertainty.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig2_stageA_montecarlo.png}
+\caption{300 trials at 2~N tension noise, 90 dwells: error per axis with the predicted $\pm1\sigma$ (dashed), and the normalized squared error against $\chi^2_3$.}
+\end{figure}
+
+Realized errors (2.8, 2.3, 10.8~mm) match the predicted ones (2.6, 2.4, 10.4~mm), and the normalized error follows $\chi^2_3$. Noise averages down with the number of dwells. A constant bias does not: a $\pm 2$~N per-cable bias shifts the CoM by 12 to 17~mm, and estimating the bias from the robot makes it worse because a bias and a CoM offset produce nearly the same moments. Bias must be removed on the bench.
+
+\section{Next steps}
+
+\begin{enumerate}
+\item Loader for the November 2025 logs and a first estimate of the horizontal CoM from real data.
+\item Raise-and-lower tension correction from the bench data; rerun with the real noise and bias.
+\item Tilted-dwell trajectory at $15^\circ$, checked for tension feasibility.
+\end{enumerate}
+
+\end{document}
