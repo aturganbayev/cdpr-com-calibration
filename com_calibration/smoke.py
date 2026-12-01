@@ -1,3 +1,4 @@
+"""One end-to-end run of both estimators on synthetic data."""
 import time, numpy as np
 from model import Robot
 from synth import dwell_poses, feasible, generate

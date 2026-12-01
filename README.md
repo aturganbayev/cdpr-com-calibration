@@ -1,66 +1,51 @@
 # Center-of-Mass Self-Calibration for a Cable-Driven Parallel Robot
 
-M.S. Robotics Plan B capstone (University of Minnesota, ARDC Lab, advisor Prof. R. J. Caverly).
-Identifies the center of mass of the suspended eight-cable SPARKY platform from the robot's
-own measurements: cable lengths from winch encoders and cable tensions from motor torque,
-using static equilibrium inside the lab's inner-loop/outer-loop self-calibration framework.
+M.S. Robotics Plan B project, University of Minnesota (ARDC Lab, advisor Prof. Ryan J. Caverly).
 
-## Contents
+Estimates the center of mass (CoM) of the SPARKY eight-cable platform from the robot's own
+measurements at static dwells: cable lengths from the winch encoders and cable tensions from
+motor torque.
 
-| Path | What it is |
-|---|---|
-| `com_calibration/` | Simulation code (NumPy/SciPy): static model, estimators, synthetic data, study scripts, figures in `output/` |
-| `report/` | LaTeX results report (`Results_CoM_Simulation.tex`, compiled PDF) |
-| `Methodology_CoM_Estimation.md` | Method description: model, identifiability, estimator, validation plan |
-| `tools/md2pdf.py` | Markdown-to-PDF converter used for the planning documents |
+## Method
 
-The lab's repositories (SPARC, SPARKY, SPARC-SIM, ...) and the lab's data are not part of this
-repository. The code reads the robot geometry from a sibling checkout of
-[ARDCLab/SPARKY](https://github.com/ARDCLab/SPARKY) at `../SPARKY/sparky_config.json`.
-
-## Method in brief
-
-At rest the eight cable tensions must balance the platform weight in force and in moment. The
-moment balance about the platform origin is linear in the center of mass,
-`M_p = m [g_p]_x c`, where `g_p` is gravity in the platform frame. The cross-product matrix has
-rank two, so a level platform cannot reveal the vertical component; tilted dwells are required.
-
-Two estimators share one model:
-
-- pose given (Vicon) and the CoM solved by linear weighted least squares, used as a diagnostic;
-- pose at every dwell and the CoM estimated jointly from lengths and tensions by Gauss-Newton
-  with Levenberg-Marquardt damping (self-calibration), with PDOP, ODOP, and a CoM dilution of
-  precision read from the covariance.
+- Loop closure (8 equations per dwell) gives the pose from the cable lengths.
+- Static balance (6 equations per dwell) gives the CoM; the moment balance is linear in the CoM.
+- A level platform cannot show the vertical CoM component, so tilted dwells are needed.
+- All poses and the CoM are estimated jointly by Gauss-Newton with Levenberg-Marquardt damping.
 
 ## Run
 
-Requires Python 3.10+ with numpy, scipy, matplotlib, and a SPARKY checkout beside this folder.
+Python 3.10+ with numpy, scipy, matplotlib (pandas for the robot-data scripts). The robot
+geometry comes from the lab's [SPARKY](https://github.com/ARDCLab/SPARKY) repository, cloned
+into this folder (`SPARKY/sparky_config.json`; the figures were made with commit `79bf522`).
 
 ```bash
 cd com_calibration
-python3 test_model.py        # sign and observability checks
-python3 smoke.py             # one end-to-end run (~10 s, longer if the CPU is busy)
-python3 run_study.py         # all figures, ~10-30 min; writes output/
-python3 fix_figs.py          # final layout of figures 2 and 4
-python3 relabel_figs.py      # figure labels used in the report
+python3 test_model.py      # model checks
+python3 smoke.py           # one end-to-end run
+python3 run_study.py       # simulation figures, 10-30 min
+python3 fix_figs.py
+python3 fig4b.py
+python3 relabel_figs.py
 ```
 
-Build the report (TeX Live):
+The robot-data scripts need the lab's logs, which are not in this repository.
+File list: [com_calibration/README.md](com_calibration/README.md).
 
-```bash
-cd report
-latexmk -pdf Results_CoM_Simulation.tex
-latexmk -c
-```
+## Results
 
-## Results so far (simulation, true CoM 30, -20, 40 mm)
+Simulation, true CoM (30, -20, 40) mm:
 
-- Joint pose-and-CoM estimation matches the Vicon-aided estimate within 1 mm at every tension
-  noise level from 0.5 to 5 N; converges in 9-14 iterations from a zero guess.
-- Level dwells leave the vertical CoM unobservable; at 15 deg tilt, 2 N tension noise, and 90
-  dwells the predicted uncertainty is about 2.5 mm horizontal and 10 mm vertical.
-- Static-balance rows do not change the pose estimate with torque-derived tensions; they
-  determine the CoM only.
-- The reported covariance is consistent (chi-square test over 300 trials).
-- Tension bias does not average out and cannot be co-estimated from this pose set; it must be
-  removed by bench calibration.
+- Joint estimation of pose and CoM matches the estimate with a given pose within 1 mm for
+  tension noise from 0.5 to 5 N.
+- With 15 deg tilt, 2 N tension noise and 90 dwells, the predicted uncertainty is about 2.5 mm
+  horizontally and 10 mm vertically.
+- With torque-derived tensions, the static equations do not change the pose; they give the CoM.
+- A per-cable tension bias cannot be estimated from this pose set and does not average out.
+
+Robot data, November 2025 (50 runs, 1378 level dwells, 3.7 kg platform):
+
+- Raw tensions do not satisfy the force balance (implied mass 3.65 +/- 1.80 kg). A per-cable
+  bias that depends on the winding direction brings it to 3.70 +/- 0.27 kg.
+- Horizontal CoM: (-18, -14) mm with the Vicon pose, (-25, -8) mm with the pose from cable
+  lengths alone. The vertical component is not observable from level dwells.

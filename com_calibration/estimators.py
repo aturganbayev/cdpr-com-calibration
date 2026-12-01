@@ -1,37 +1,26 @@
-"""Center-of-mass estimators for the static eight-cable platform.
-
-Stage A : pose known (Vicon)            -> linear weighted least squares for c.
-Stage B : pose unknown (self-calibration) -> joint Gauss-Newton / Levenberg-Marquardt over
-          x = [c ; rho_1 ... rho_N] with loop-closure (8/pose) and static-balance (6/pose) residuals.
-FK      : per-pose pose estimate from loop closure only, or loop closure + static balance (c fixed).
-"""
+"""Center-of-mass estimators: pose given (linear WLS), per-dwell pose solver, joint CoM and pose estimation (Gauss-Newton/LM)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from model import Robot, lengths, moment_arms, platform_gravity, skew, static_residual, structure_matrix, rotation
+from model import Robot, lengths, moment_arms, platform_gravity, skew, static_residual, structure_matrix, rotation, tension_distribution
 
 
-# ----------------------------------------------------------------------------- Stage A
 def stage_a(robot: Robot, poses: np.ndarray, tensions: np.ndarray, sigma_t: float,
             estimate_bias: bool = False):
-    """Linear WLS for the CoM from known poses and measured tensions.
-
-    Returns (c_hat, P_cc, extra) where extra holds the per-pose force-balance check and,
-    if estimate_bias, the estimated per-cable tension biases.
-    """
+    """Linear WLS for the CoM from known poses and measured tensions. Returns (c_hat, P_cc, extra)."""
     n_par = 3 + (robot.n if estimate_bias else 0)
     N_mat = np.zeros((n_par, n_par)); b_vec = np.zeros(n_par)
     force_check = []
     for rho, t in zip(poses, tensions):
-        M = moment_arms(robot, rho)                   # (8,3): moment per unit tension, platform frame
+        M = moment_arms(robot, rho)
         z = M.T @ t                                   # measured moment
         H = np.zeros((3, n_par))
         H[:, :3] = robot.mass * skew(platform_gravity(rho))
         if estimate_bias:
-            H[:, 3:] = -M.T                           # z = m[g]x c + M^T b  ->  move bias to unknowns
+            H[:, 3:] = -M.T                           # bias moved to the unknowns
         Q = sigma_t ** 2 * (M.T @ M)                  # covariance of z from tension noise
         Qi = np.linalg.inv(Q)
         N_mat += H.T @ Qi @ H; b_vec += H.T @ Qi @ z
@@ -43,7 +32,6 @@ def stage_a(robot: Robot, poses: np.ndarray, tensions: np.ndarray, sigma_t: floa
     return x[:3], P[:3, :3], {"force_residual_N": np.array(force_check), "bias": x[3:] if estimate_bias else None, "P": P}
 
 
-# ----------------------------------------------------------------------------- residual blocks
 def pose_residual(robot: Robot, rho: np.ndarray, l_meas: np.ndarray, t_meas: np.ndarray | None,
                   com: np.ndarray, sigma_l: float, sigma_t: float) -> np.ndarray:
     """Whitened residual for one dwell: 8 loop-closure rows, plus 6 static rows if tensions given."""
@@ -51,7 +39,7 @@ def pose_residual(robot: Robot, rho: np.ndarray, l_meas: np.ndarray, t_meas: np.
     if t_meas is not None:
         R = rotation(rho)
         A = structure_matrix(robot, rho)
-        B = np.vstack([R.T @ A[:3], R.T @ A[3:]])    # residual = B t - required ; noise cov = s_t^2 B B^T
+        B = np.vstack([R.T @ A[:3], R.T @ A[3:]])    # static rows: B t - required
         S = sigma_t ** 2 * (B @ B.T) + 1e-12 * np.eye(6)
         L = np.linalg.cholesky(S)
         r.append(np.linalg.solve(L, static_residual(robot, rho, t_meas, com)))
@@ -68,7 +56,6 @@ def block_jacobian(fun, x0: np.ndarray, eps: float = 1e-7) -> tuple[np.ndarray, 
     return f0, J
 
 
-# ----------------------------------------------------------------------------- inner-loop FK
 @dataclass
 class FKResult:
     rho: np.ndarray
@@ -102,7 +89,6 @@ def solve_pose(robot: Robot, rho0: np.ndarray, l_meas: np.ndarray, t_meas: np.nd
     return FKResult(rho, P, it, hist)
 
 
-# ----------------------------------------------------------------------------- Stage B
 @dataclass
 class StageBResult:
     com: np.ndarray
@@ -119,11 +105,7 @@ class StageBResult:
 def stage_b(robot: Robot, poses0: np.ndarray, l_meas: np.ndarray, t_meas: np.ndarray,
             sigma_l: float, sigma_t: float, com0: np.ndarray | None = None,
             estimate_bias: bool = False, max_iter: int = 30, tol: float = 1e-9) -> StageBResult:
-    """Joint estimate of the CoM (and optional per-cable tension biases) and all N poses.
-
-    Gauss-Newton with Levenberg-Marquardt damping on the dense normal equations, assembled from
-    per-pose blocks (each block depends only on its own pose and on the shared parameters).
-    """
+    """Joint estimate of the CoM (optionally per-cable tension biases) and all N poses: Gauss-Newton with LM damping."""
     N = len(poses0); nb = robot.n if estimate_bias else 0; npar = 3 + nb
     x = np.concatenate([np.zeros(3) if com0 is None else com0, np.zeros(nb), poses0.ravel()])
 
@@ -171,12 +153,10 @@ def stage_b(robot: Robot, poses0: np.ndarray, l_meas: np.ndarray, t_meas: np.nda
 
 
 def information_cdop(robot: Robot, poses: np.ndarray, com: np.ndarray, sigma_l: float, sigma_t: float):
-    """Predicted CoM covariance (and PDOP/ODOP) at the true solution, without noise: the design metric."""
+    """Predicted CoM covariance, PDOP and ODOP at the true solution (design metric)."""
     N = len(poses); npar = 3; n = npar + 6 * N
     Nmat = np.zeros((n, n))
     for k, rho in enumerate(poses):
-        t = None  # tensions only enter through the residual value, not its Jacobian at the truth; use any feasible t
-        from model import tension_distribution
         t = tension_distribution(robot, rho, com)
         def fk(v):
             return pose_residual(robot, v[3:], lengths(robot, rho), t, v[:3], sigma_l, sigma_t)

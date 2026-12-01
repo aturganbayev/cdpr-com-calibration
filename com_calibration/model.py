@@ -1,10 +1,4 @@
-"""Static model of the SPARKY eight-cable suspended platform with an unknown center of mass.
-
-Conventions (match SPARC-SIM): anchors a_i in the world frame, attachments b_i in the platform
-frame, cable vector l_i = a_i - r - R b_i (attachment -> anchor), structure matrix rows
-[u_i ; (R b_i) x u_i] with moments about the platform origin in world axes.
-Pose rho = [x, y, z, roll, pitch, yaw], XYZ Euler angles in radians.
-"""
+"""Static model of the eight-cable suspended platform. Pose rho = [x, y, z, roll, pitch, yaw], XYZ Euler angles in rad."""
 from __future__ import annotations
 
 import json
@@ -18,16 +12,15 @@ G = 9.81
 
 
 def load_robot_config(path: str) -> dict:
-    """Read a flat or sectioned SPARKY config (mirrors SPARC-SIM's helpers/robot_config.py, Oct 21 2026):
-    the `critical_for_trajectory` block, if present, is merged into the top level."""
-    cfg = json.load(open(path))
+    """Read a flat or sectioned SPARKY config."""
+    cfg = json.load(open(path, encoding="utf-8-sig"))
     if "critical_for_trajectory" in cfg:
         cfg = {**cfg, **cfg.pop("critical_for_trajectory")}
     return cfg
 
 
 def config_hash(path: str) -> str:
-    """SHA-256 of the exact file bytes (the lab's trajectory-registry convention)."""
+    """SHA-256 of the config file."""
     import hashlib
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
@@ -47,7 +40,8 @@ class Robot:
         conn = cfg["cable_connections"]
         anchors = np.array([cfg["stands"][c["stand"]] for c in conn], float)
         attachments = np.array([cfg[attachment_key][c["attachment_point"]] for c in conn], float)
-        return cls(anchors, attachments, float(cfg["payload_mass"]),
+        mass = cfg["payload_mass_kg"] if "payload_mass_kg" in cfg else cfg["payload_mass"]   # key renamed Nov 2026
+        return cls(anchors, attachments, float(mass),
                    float(cfg.get("cable_min_tension", 2.0)), float(cfg.get("cable_max_tension", 100.0)),
                    name=path)
 
@@ -61,7 +55,7 @@ def rotation(rho: np.ndarray) -> np.ndarray:
 
 
 def cables(robot: Robot, rho: np.ndarray):
-    """Return cable vectors (8,3), lengths (8,), unit vectors (8,3), rotated attachments R b_i (8,3)."""
+    """Cable vectors a_i - r - R b_i (attachment to anchor), lengths, unit vectors, rotated attachments R b_i."""
     R = rotation(rho)
     rb = robot.attachments @ R.T
     l = robot.anchors - rho[:3] - rb
@@ -97,11 +91,7 @@ def skew(v: np.ndarray) -> np.ndarray:
 
 def tension_distribution(robot: Robot, rho: np.ndarray, com: np.ndarray,
                          t_ref: float | None = None) -> np.ndarray:
-    """Feasible static tensions: A t = w_g, t_min <= t <= t_max, closest to t_ref (2-norm).
-
-    Mimics a model-based controller resolving the two degrees of redundancy. Any feasible
-    distribution satisfies equilibrium; the estimator does not depend on which one is chosen.
-    """
+    """Feasible static tensions closest to t_ref: A t = w_g, t_min <= t <= t_max."""
     A = structure_matrix(robot, rho)
     w = gravity_wrench(robot, rho, com)
     t_ref = 0.5 * (robot.t_min + robot.t_max) if t_ref is None else t_ref

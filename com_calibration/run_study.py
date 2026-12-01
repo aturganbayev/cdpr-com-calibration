@@ -22,7 +22,7 @@ def log(*a):
 plt.rcParams.update({"font.size": 9, "axes.grid": True, "grid.alpha": 0.3, "figure.dpi": 150})
 COL = {"x": "#1f77b4", "y": "#2ca02c", "z": "#d62728"}
 
-# ---------------------------------------------------------------- Figure 1: identifiability / design
+# Figure 1: identifiability / design
 log("fig1 identifiability")
 tilts = [0, 2, 5, 10, 15, 20]
 cd_tilt = []
@@ -30,7 +30,7 @@ for th in tilts:
     P = feasible(robot, dwell_poses(th), c_true)
     inf = information_cdop(robot, P, c_true, SL, 2.0)
     ax = inf["cdop_axes"].copy()
-    if th == 0: ax[2] = np.nan           # null information direction: unobservable, not zero
+    if th == 0: ax[2] = np.nan           # unobservable, not zero
     cd_tilt.append(ax); summary.setdefault("fig1_schur_eigs", {})[str(th)] = inf["schur_eigs"].tolist()
 cd_tilt = np.array(cd_tilt) * 1000
 sig_ts = [0.5, 1, 2, 3, 5]
@@ -58,7 +58,7 @@ summary["fig1_cdop_vs_sigma_mm"] = {str(s): r.tolist() for s, r in zip(sig_ts, c
 summary["fig1_cdop_vs_N_mm"] = {str(n): r.tolist() for n, r in zip(Ns, cd_N)}
 summary["n_dwells_15deg"] = int(len(P15))
 
-# ---------------------------------------------------------------- Figure 2: Stage A Monte Carlo + consistency
+# Figure 2: Stage A Monte Carlo + consistency
 log("fig2 stage A monte carlo")
 NT_A = 300; st = 2.0
 errs, nees, sds = [], [], None
@@ -79,7 +79,7 @@ fig.suptitle(f"Stage A (Vicon pose), {NT_A} trials, N={len(P15)} dwells at Â±15Â
 fig.tight_layout(); fig.savefig(f"{OUT}/fig2_stageA_montecarlo.png"); plt.close(fig)
 summary["fig2"] = {"trials": NT_A, "rms_mm": np.sqrt(np.mean(errs**2, 0)).tolist(), "pred_sd_mm": (sds * 1000).tolist(), "mean_nees": float(nees.mean())}
 
-# ---------------------------------------------------------------- Figure 4 (fast): loop closure vs quasi-static, and convergence
+# Figure 4 (fast): loop closure vs quasi-static, and convergence
 log("fig4 loop closure vs statics")
 sig_list = [0.5, 1, 2, 5]
 res = {"lc": [], "qs": [], "lc_o": [], "qs_o": []}
@@ -106,7 +106,7 @@ axs[2].set(xlabel="LM iteration", ylabel="weighted cost", title="inner-loop conv
 fig.tight_layout(); fig.savefig(f"{OUT}/fig4_loopclosure_vs_quasistatic.png"); plt.close(fig)
 summary["fig4"] = {"sigma_t": sig_list, **{k: [float(v) for v in vals] for k, vals in res.items()}, "iters_lc": len(hist_lc) - 1, "iters_qs": len(hist_qs) - 1}
 
-# ---------------------------------------------------------------- Figure 5: tension bias
+# Figure 5: tension bias
 log("fig5 tension bias")
 NT5 = 100; st = 2.0
 e_nob, e_wb, e_wbB = [], [], []
@@ -131,7 +131,7 @@ fig.tight_layout(); fig.savefig(f"{OUT}/fig5_tension_bias.png"); plt.close(fig)
 summary["fig5"] = {"rms_bias_ignored_mm": np.sqrt(np.mean(e_nob**2, 0)).tolist(), "rms_bias_estimated_mm": np.sqrt(np.mean(e_wb**2, 0)).tolist(),
                    "pred_sd_with_bias_mm": (np.sqrt(np.diag(inf_b)[:3]) * 1000).tolist()}
 
-# ---------------------------------------------------------------- Figure 3 (slow): Stage A vs Stage B vs sigma_t
+# Figure 3 (slow): Stage A vs Stage B vs sigma_t
 log("fig3 stage A vs B (slow)")
 NT_B = 30; N_B = 40
 PB = P15[np.sort(rng.choice(len(P15), N_B, replace=False))]

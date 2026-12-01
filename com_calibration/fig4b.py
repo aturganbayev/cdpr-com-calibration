@@ -1,4 +1,4 @@
-"""When do static-balance rows help the pose? Orientation error vs length noise for several tension qualities."""
+"""Fig 4b: pose error with and without static-balance rows, for several tension noise levels."""
 import json, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from model import Robot

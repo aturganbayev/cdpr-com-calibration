@@ -1,4 +1,4 @@
-"""Replot fig3 from saved numbers and regenerate fig2 (same seed as fix_figs) without 'Stage' labels."""
+"""Final labels for fig2 and fig3 (fig3 is replotted from output/summary.json)."""
 import json, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from scipy.stats import chi2

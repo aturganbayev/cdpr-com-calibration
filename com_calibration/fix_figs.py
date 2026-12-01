@@ -1,4 +1,4 @@
-"""Regenerate fig2 (titles) and fig4 (loop closure vs quasi-static, redesigned)."""
+"""Final versions of fig2 and fig4."""
 import json, numpy as np, matplotlib
 matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from scipy.stats import chi2
@@ -12,7 +12,7 @@ plt.rcParams.update({"font.size": 9, "axes.grid": True, "grid.alpha": 0.3, "figu
 COL = {"x": "#1f77b4", "y": "#2ca02c", "z": "#d62728"}
 P15 = feasible(robot, dwell_poses(15), c_true); fix = {}
 
-# ---- fig2
+# fig2
 NT_A = 300; st = 2.0; errs, nees = [], []
 for i in range(NT_A):
     d = generate(robot, P15, c_true, SL, st, rng)
@@ -31,7 +31,7 @@ fig.suptitle(f"Stage A (Vicon pose), {NT_A} trials, N={len(P15)} dwells at Â±15Â
 fig.tight_layout(); fig.savefig(f"{OUT}/fig2_stageA_montecarlo.png"); plt.close(fig)
 fix["fig2"] = {"rms_mm": np.sqrt(np.mean(errs**2, 0)).tolist(), "pred_sd_mm": (sds*1000).tolist(), "mean_nees": float(nees.mean())}
 
-# ---- fig4: loop closure vs quasi-static pose estimation
+# fig4: loop closure vs quasi-static pose estimation
 sl_list = [0.5, 1, 2, 5, 10]; st_ = 1.0; NT = 3
 res = {k: [] for k in ["lc", "qs", "qs0", "lc_o", "qs_o", "qs0_o"]}
 for sl in sl_list:

@@ -1,34 +1,15 @@
-# Capstone repository: only the student's own work is tracked.
-# Everything is ignored by default; the lines starting with ! re-admit what belongs in the repo.
+# Whitelist: everything is ignored unless re-admitted below.
 *
 !.gitignore
 !README.md
-!Methodology_CoM_Estimation.md
-
-# simulation code and its figures
 !com_calibration/
 !com_calibration/**
 com_calibration/__pycache__/
-com_calibration/output/*.log
-
-# report
-!report/
-!report/*.tex
-!report/*.pdf
-
-# tooling
-!tools/
-!tools/*.py
-
-# never tracked: lab repositories (separate git history), Drive export, papers, handbook, personal notes
-SPARC/
-SPARC-MSG/
-SPARC-RT/
-SPARC-SIM/
-SPARC-UI/
-SPARKY/
-SPACESiM/
-SPARC-ROS/
-google_drive/
 *.pdf
-!report/*.pdf
+com_calibration/output/*.log
+# derived lab data
+com_calibration/output/*.npz
+# later work, not part of the submitted report
+com_calibration/realdata2*.py
+com_calibration/output/realdata2_summary.json
+com_calibration/output/figT*.png
